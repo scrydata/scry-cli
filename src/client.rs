@@ -245,8 +245,17 @@ impl ApiClient {
 mod tests {
     use super::*;
 
+    /// The binary's `main` installs AWS-LC as the process-wide rustls
+    /// provider before any client is built; `reqwest` (configured
+    /// `-no-provider`) needs a provider installed or it panics when a
+    /// client is constructed. Unit tests must do the same, once.
+    fn ensure_crypto_provider() {
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    }
+
     #[test]
     fn test_client_strips_trailing_slash() {
+        ensure_crypto_provider();
         let client = ApiClient::new(
             "https://example.com/".to_string(),
             "token".to_string(),

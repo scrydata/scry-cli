@@ -16,7 +16,19 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.4", features = ["derive", "env"] }
-reqwest = { version = "0.12", features = ["json"] }
+# reqwest: `default-features = false` so the default native-tls (OpenSSL)
+# stack is not compiled. The `-no-provider` rustls feature keeps ring out of
+# the tree; the process-wide AWS-LC default provider is installed once in
+# `main` and used by both reqwest and the tunnel. Kept defaults beyond TLS:
+# `json` (API payloads), `http2` (h2 to the platform), `charset`, and
+# `system-proxy` (HTTP(S)_PROXY support users behind proxies rely on).
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "http2",
+    "charset",
+    "rustls-tls-native-roots-no-provider",
+    "system-proxy",
+] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "signal"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -34,7 +46,12 @@ tokio-stream = "0.1"
 hyper = { version = "1.0", features = ["client", "http2"] }
 hyper-util = { version = "0.1", features = ["client", "client-legacy", "http2", "tokio"] }
 http-body-util = "0.1"
-hyper-rustls = { version = "0.27", default-features = false, features = ["http2", "native-tokio", "ring", "tls12"] }
+# Tunnel TLS: rustls with the AWS-LC provider (rustls 0.23.49 deprecates
+# ring's default provider — "no support for post-quantum algorithms").
+# `native-tokio` provides the tokio IO traits for hyper-util; `aws-lc-rs`
+# is the crypto backend; no `ring` feature is enabled.
+hyper-rustls = { version = "0.27", default-features = false, features = ["http2", "native-tokio", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 terminal_size = "0.4"
 
 [dev-dependencies]

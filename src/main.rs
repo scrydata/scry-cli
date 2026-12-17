@@ -26,6 +26,26 @@ use config::Config;
 use error::CliError;
 use output::OutputFormat;
 
+/// Install AWS-LC as the process-wide rustls crypto provider, once, before
+/// any TLS is constructed.
+///
+/// scry-cli consolidates on a single TLS stack: rustls with the AWS-LC
+/// provider (no OpenSSL, no ring). reqwest is built with
+/// `rustls-tls-native-roots-no-provider`, so it resolves the provider from
+/// this process-wide default; the tunnel connector is built with the same
+/// AWS-LC provider explicitly.
+///
+/// Fails only if a provider is already installed for the process (nothing in
+/// this binary does), so the error is logged and ignored rather than
+/// panicking — the existing provider would keep working regardless.
+fn install_crypto_provider() {
+    if let Err(e) = rustls::crypto::aws_lc_rs::default_provider().install_default() {
+        eprintln!(
+            "warning: a rustls crypto provider is already installed; continuing with it: {e:?}"
+        );
+    }
+}
+
 #[derive(Parser)]
 #[command(name = "scry")]
 #[command(about = "CLI for scry-platform API", version)]
@@ -114,6 +134,7 @@ fn resolve_client(cli: &Cli, config: &Config) -> Result<client::ApiClient, CliEr
 
 #[tokio::main]
 async fn main() {
+    install_crypto_provider();
     let cli = Cli::parse();
     let config = Config::load().unwrap_or_default();
     let format = if cli.json { OutputFormat::Json } else { OutputFormat::Table };
