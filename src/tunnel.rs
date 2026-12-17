@@ -50,14 +50,14 @@ impl TunnelClient {
         // Create channel for local -> remote data
         let (to_remote_tx, to_remote_rx) = mpsc::channel::<Bytes>(32);
 
-        // Build HTTP/2 client with rustls (aws-lc-rs provider, native roots).
-        // `with_native_roots()` is deprecated in hyper-rustls 0.27.11+ and
-        // `ring::default_provider()` is deprecated in rustls 0.23.48+; the
-        // replacement pair below is behavior-identical for this client path
-        // and keeps `cargo clippy -D warnings` green.
+        // Build HTTP/2 client with rustls (ring provider, native roots).
+        // `with_native_roots()` is deprecated in hyper-rustls 0.27.11+; its
+        // replacement takes a `CryptoProvider`. Keep the existing ring TLS
+        // backend (no aws-lc-rs in this dependency graph) by passing
+        // ring's provider explicitly.
         let https = hyper_rustls::HttpsConnectorBuilder::new()
             .with_provider_and_native_roots(std::sync::Arc::new(
-                rustls::crypto::aws_lc_rs::default_provider(),
+                rustls::crypto::ring::default_provider(),
             ))
             .map_err(|e| TunnelError::TlsError(e.to_string()))?
             .https_or_http()
