@@ -109,6 +109,11 @@ pub enum ShadowCommand {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateShadowRequest {
     pub source: Option<String>,
+    /// Human-readable shadow name (single segment, e.g. "ci-main"), sent as
+    /// the API's `name` field so the shadow is resolvable by-name refs.
+    /// Distinct from `shadow_id`: the server assigns the UUID.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub database: String,
     pub username: String,
     pub password: String,
@@ -264,18 +269,18 @@ impl ShadowCommand {
                 image,
                 ttl: _ttl, // TODO: Implement TTL support on server
             } => {
-                let shadow_id = name.map(|n| {
-                    // Try to parse as UUID, otherwise generate one
-                    n.parse::<Uuid>().unwrap_or_else(|_| Uuid::new_v4())
-                });
-
+                // A human name and a shadow id are distinct concerns: send
+                // `--name` as the API `name` field and let the server assign
+                // the UUID. Never coerce the name into `shadow_id` (that
+                // fabricated a random UUID and broke by-name resolution).
                 let request = CreateShadowRequest {
                     source: Some(source),
+                    name,
                     database,
                     username,
                     password,
                     image,
-                    shadow_id,
+                    shadow_id: None,
                 };
 
                 let response: ShadowResponse = client.post("/api/v1/shadows", &request).await?;
