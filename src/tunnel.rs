@@ -54,7 +54,11 @@ impl TunnelClient {
         // `with_native_roots()` is deprecated in hyper-rustls 0.27.11+; its
         // replacement takes a `CryptoProvider`. Keep the existing ring TLS
         // backend (no aws-lc-rs in this dependency graph) by passing
-        // ring's provider explicitly.
+        // ring's provider explicitly. Pinned to the resolved rustls 0.23.x:
+        // the `allow(deprecated)` below covers only rustls 0.23.36, where
+        // ring's provider is not yet deprecated ("no support for post-quantum
+        // algorithms"); if the pin is bumped, reassess the provider choice.
+        #[allow(deprecated)]
         let https = hyper_rustls::HttpsConnectorBuilder::new()
             .with_provider_and_native_roots(std::sync::Arc::new(
                 rustls::crypto::ring::default_provider(),
